@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>HTML to Web — GitHub Pages Studio</title>
+  <meta name="description" content="Kemas, perbaiki otomatis, preview, dan deploy file HTML langsung ke GitHub Pages." />
+
+  <!-- Tailwind CSS & JSZip -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#07090E',
+            slateSurface: '#10141F',
+            slateBorder: '#1E2638',
+            cyberGold: '#F59E0B',
+            cyberCrimson: '#EF4444',
+            cyberBlue: '#38BDF8',
+            cyberSilver: '#94A3B8',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Ambient Glow Lighting */
+    .studio-dark {
+      background-color: #07090E;
+      background-image:
+        radial-gradient(circle at 14% 6%, rgba(56, 189, 248, 0.16) 0%, transparent 44%),
+        radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 50% 96%, rgba(56, 189, 248, 0.08) 0%, transparent 48%);
+    }
+
+    .studio-light {
+      background-color: #F2F6FC;
+      background-image:
+        radial-gradient(circle at 14% 6%, rgba(14, 165, 233, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 50% 96%, rgba(56, 189, 248, 0.1) 0%, transparent 48%);
+    }
+
+    /* Glass Card */
+    .glass-card {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .dark .glass-card {
+      background: linear-gradient(165deg, rgba(16, 20, 31, 0.88) 0%, rgba(10, 13, 22, 0.94) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+    }
+
+    html:not(.dark) .glass-card {
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.96) 100%);
+      border: 1px solid rgba(14, 165, 233, 0.2);
+      box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.07), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .tab-active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(245, 158, 11, 0.15));
+      border-color: rgba(56, 189, 248, 0.72) !important;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+    }
+
+    .btn-glow-blue { box-shadow: 0 0 20px rgba(56, 189, 248, 0.28); }
+    .btn-glow-gold { box-shadow: 0 0 20px rgba(245, 158, 11, 0.28); }
+
+    textarea::-webkit-scrollbar, pre::-webkit-scrollbar, div::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    textarea::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb, div::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="studio-dark text-slate-900 dark:text-slate-100 font-sans min-h-screen flex flex-col selection:bg-cyberBlue/30 selection:text-white">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ========================================================= -->
+  <!-- HEADER & NAVIGASI 3 TAB RINGKAS                           -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl bg-white/85 dark:bg-obsidian/85 border-b border-slate-200/80 dark:border-slateBorder">
+    <div class="max-w-4xl mx-auto px-3.5 sm:px-6 py-3 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500/20 via-slate-900 to-amber-500/20 border border-cyberBlue/50 shadow-md shadow-cyberBlue/15 flex items-center justify-center shrink-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7L9 12L4 17" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 17H20" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-display font-bold text-base sm:text-lg tracking-tight truncate">HTML to Web</h1>
+            <button id="btnHeaderStudioBadge" type="button" class="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded-md bg-cyberGold/15 text-amber-600 dark:text-cyberGold border border-cyberGold/40 shrink-0 active:scale-95 transition" title="Studio Mode">
+              STUDIO
+            </button>
+          </div>
+          <p id="lblHeaderSubtitle" class="text-[11px] font-mono text-slate-500 dark:text-cyberSilver truncate">nazrululang-hub.github.io/nazdrop/</p>
+        </div>
+      </div>
+
+      <!-- Kanan: Status Readiness & Toggle Cahaya -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="badgeReadiness" class="px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300">
+          100% Siap
+        </span>
+        <button id="btnToggleTheme" type="button" class="min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slateBorder bg-white/80 dark:bg-slateSurface/90 hover:border-cyberBlue/60 flex items-center justify-center transition active:scale-95" aria-label="Ganti Pencahayaan Gelap/Terang" title="Ganti Cahaya Gelap/Terang">
+          <svg id="iconSun" class="w-4 h-4 text-cyberGold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="iconMoon" class="w-4 h-4 text-slate-700 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3 Tab Navigasi Utama -->
+    <nav class="max-w-4xl mx-auto px-3.5 sm:px-6 pb-3 grid grid-cols-3 gap-2" aria-label="Navigasi Utama">
+      <button type="button" data-tab="editor" class="nav-tab-btn tab-active min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slateBorder text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <span class="font-mono text-[11px] text-sky-500 dark:text-cyberBlue">1.</span>
+        <span>Editor & Fix</span>
+      </button>
+      <button type="button" data-tab="preview" class="nav-tab-btn min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/50 dark:bg-slateSurface/50 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95">
+        <span class="font-mono text-[11px] text-amber-500 dark:text-cyberGold">2.</span>
+        <span>Preview & Export</span>
+      </button>
+      <button type="button" data-tab="deploy" class="nav-tab-btn min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/50 dark:bg-slateSurface/50 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 relative">
+        <span class="font-mono text-[11px] text-emerald-500 dark:text-emerald-400">3.</span>
+        <span>Auto-Deploy</span>
+        <span id="dotGhOnline" class="hidden w-2 h-2 rounded-full bg-emerald-400"></span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- KONTEN UTAMA                                              -->
+  <!-- ========================================================= -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-5 flex flex-col gap-4">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: EDITOR & FIX                                       -->
+    <!-- ========================================================= -->
+    <section id="panel-editor" class="tab-panel flex flex-col gap-4">
+
+      <!-- Kartu Editor Utama -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Switch Single HTML vs Bundler 3-File -->
+          <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-200/80 dark:bg-obsidian/90 border border-slate-300 dark:border-slateBorder">
+            <button id="btnModeSingle" type="button" class="min-h-[36px] px-3 rounded-lg text-xs font-bold bg-cyberBlue text-obsidian transition">
+              Single HTML
+            </button>
+            <button id="btnModeBundle" type="button" class="min-h-[36px] px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-cyberSilver transition">
+              Bundler 3-File
+            </button>
+          </div>
+
+          <!-- Aksi Cepat Editor -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <label class="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/75 dark:bg-obsidian/80 hover:border-cyberBlue text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition active:scale-95">
+              <span>📂 Upload</span>
+              <input type="file" id="inpUploadHtml" accept=".html,.htm,.txt" class="hidden" />
+            </label>
+            <button id="btnPasteHtml" type="button" class="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/75 dark:bg-obsidian/80 hover:border-cyberBlue text-xs font-semibold transition active:scale-95">
+              📋 Paste
+            </button>
+            <button id="btnClearHtml" type="button" data-confirm="0" class="min-h-[38px] px-3 rounded-xl border border-rose-300 dark:border-cyberCrimson/45 bg-rose-500/10 text-xs font-bold text-rose-600 dark:text-cyberCrimson transition active:scale-95">
+              Bersihkan
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode A: Single HTML -->
+        <div id="wrapSingleEditor" class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-cyberSilver px-0.5">
+            <span>index.html</span>
+            <span id="lblCodeStats">0 baris • 0.0 KB</span>
+          </div>
+          <textarea id="txtSingleHtml" rows="12" spellcheck="false" placeholder="Tempel kode HTML mentah di sini... (Tag <html>, <head>, dan viewport akan otomatis dirapikan)" class="w-full rounded-2xl border border-slate-300 dark:border-slateBorder bg-slate-50 dark:bg-obsidian/95 p-3.5 font-mono text-xs sm:text-[13px] leading-relaxed focus:outline-none focus:border-cyberBlue transition resize-y"></textarea>
+        </div>
+
+        <!-- Mode B: Bundler 3 File -->
+        <div id="wrapBundleEditor" class="hidden flex-col gap-2.5">
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-200/80 dark:bg-obsidian/90 border border-slate-300 dark:border-slateBorder">
+            <button type="button" data-sub="html" class="sub-tab min-h-[36px] rounded-lg text-xs font-mono font-bold bg-white dark:bg-slateSurface text-sky-600 dark:text-cyberBlue border border-cyberBlue/45">index.html</button>
+            <button type="button" data-sub="css" class="sub-tab min-h-[36px] rounded-lg text-xs font-mono font-bold text-slate-600 dark:text-cyberSilver">style.css</button>
+            <button type="button" data-sub="js" class="sub-tab min-h-[36px] rounded-lg text-xs font-mono font-bold text-slate-600 dark:text-cyberSilver">script.js</button>
+          </div>
+          <textarea id="txtBundleHtml" rows="10" spellcheck="false" placeholder="<!-- Struktur HTML -->" class="sub-area w-full rounded-2xl border border-slate-300 dark:border-slateBorder bg-slate-50 dark:bg-obsidian/95 p-3.5 font-mono text-xs leading-relaxed focus:outline-none focus:border-cyberBlue"></textarea>
+          <textarea id="txtBundleCss" rows="10" spellcheck="false" placeholder="/* Gaya CSS */" class="sub-area hidden w-full rounded-2xl border border-slate-300 dark:border-slateBorder bg-slate-50 dark:bg-obsidian/95 p-3.5 font-mono text-xs leading-relaxed text-amber-700 dark:text-amber-200 focus:outline-none focus:border-cyberGold"></textarea>
+          <textarea id="txtBundleJs" rows="10" spellcheck="false" placeholder="// Logika JavaScript" class="sub-area hidden w-full rounded-2xl border border-slate-300 dark:border-slateBorder bg-slate-50 dark:bg-obsidian/95 p-3.5 font-mono text-xs leading-relaxed text-sky-700 dark:text-sky-200 focus:outline-none focus:border-cyberBlue"></textarea>
+        </div>
+
+        <!-- Bar Auto-Fix GitHub Pages -->
+        <div id="barAuditSummary" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <p id="txtAuditHeadline" class="text-xs font-bold text-emerald-700 dark:text-emerald-300">✅ Kode kompatibel untuk GitHub Pages</p>
+            <p id="txtAuditDetail" class="text-[11px] text-slate-600 dark:text-cyberSilver truncate mt-0.5">Viewport mobile & struktur dasar HTML terverifikasi.</p>
+          </div>
+          <button id="btnAutoFixNow" type="button" class="hidden min-h-[38px] px-3.5 rounded-xl bg-cyberGold text-obsidian font-bold text-xs btn-glow-gold hover:brightness-110 transition active:scale-95 shrink-0">
+            ⚡ Auto-Fix GitHub Pages
+          </button>
+        </div>
+      </div>
+
+      <!-- Kartu Quick Config (Ringkas & Praktis) -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display font-bold text-sm sm:text-base flex items-center gap-1.5">
+            <span class="text-cyberGold">◆</span> Pengaturan Cepat Web
+          </h2>
+          <span class="text-[11px] font-mono text-slate-500 dark:text-cyberSilver">Otomatis injeksi</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="inpRepoName" class="block text-[11px] font-semibold text-slate-600 dark:text-cyberSilver mb-1">Nama Repository</label>
+            <input type="text" id="inpRepoName" value="nazdrop" placeholder="nazdrop" class="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slateBorder bg-white/85 dark:bg-obsidian/90 font-mono text-xs focus:outline-none focus:border-cyberBlue" />
+          </div>
+          <div>
+            <label for="inpPageTitle" class="block text-[11px] font-semibold text-slate-600 dark:text-cyberSilver mb-1">Judul Halaman (&lt;title&gt;)</label>
+            <input type="text" id="inpPageTitle" placeholder="NazDrop Live Hub" class="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slateBorder bg-white/85 dark:bg-obsidian/90 text-xs focus:outline-none focus:border-cyberBlue" />
+          </div>
+          <div>
+            <label for="inpFavicon" class="block text-[11px] font-semibold text-slate-600 dark:text-cyberSilver mb-1">Favicon Emoji</label>
+            <div class="flex items-center gap-1.5">
+              <input type="text" id="inpFavicon" value="🚀" class="w-16 min-h-[42px] px-2 text-center rounded-xl border border-slate-300 dark:border-slateBorder bg-white/85 dark:bg-obsidian/90 text-sm focus:outline-none focus:border-cyberGold" />
+              <button type="button" data-emo="🚀" class="emo-btn min-h-[42px] flex-1 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/60 dark:bg-obsidian/60 hover:border-cyberGold text-sm">🚀</button>
+              <button type="button" data-emo="🔥" class="emo-btn min-h-[42px] flex-1 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/60 dark:bg-obsidian/60 hover:border-cyberGold text-sm">🔥</button>
+              <button type="button" data-emo="⚡" class="emo-btn min-h-[42px] flex-1 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/60 dark:bg-obsidian/60 hover:border-cyberGold text-sm">⚡</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Lanjut -->
+      <button type="button" data-goto="preview" class="goto-btn min-h-[48px] w-full rounded-2xl bg-gradient-to-r from-sky-500 to-cyberBlue text-obsidian font-bold text-sm btn-glow-blue hover:brightness-110 transition active:scale-95">
+        Lanjut ke Preview & Export →
+      </button>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: PREVIEW & EXPORT                                   -->
+    <!-- ========================================================= -->
+    <section id="panel-preview" class="tab-panel hidden flex-col gap-4">
+
+      <!-- Kartu Live Preview -->
+      <div class="glass-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="badgePreviewRadar" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300">
+              ✓ 0 Error JS
+            </span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-200/80 dark:bg-obsidian/90 border border-slate-300 dark:border-slateBorder">
+              <button id="btnViewMobile" type="button" class="min-h-[34px] px-2.5 rounded-lg text-xs font-bold bg-cyberBlue text-obsidian transition">
+                📱 HP
+              </button>
+              <button id="btnViewDesktop" type="button" class="min-h-[34px] px-2.5 rounded-lg text-xs font-bold text-slate-600 dark:text-cyberSilver transition">
+                🖥️ Penuh
+              </button>
+            </div>
+            <button id="btnReloadPreview" type="button" class="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slateBorder bg-white/75 dark:bg-obsidian/80 text-xs font-semibold hover:border-cyberBlue transition active:scale-95" title="Refresh Preview">
+              ↻
+            </button>
+          </div>
+        </div>
+
+        <!-- Frame Preview -->
+        <div class="w-full rounded-2xl border border-slate-300 dark:border-slateBorder bg-slate-900 p-2 sm:p-3 flex justify-center overflow-hidden">
+          <div id="previewFrameWrapper" class="w-full max-w-[360px] transition-all duration-300 rounded-xl overflow-hidden border border-slate-700 bg-white shadow-xl">
+            <div class="bg-slate-950 px-3 py-1.5 flex items-center gap-2 border-b border-slate-800">
+              <div class="flex gap-1 shrink-0">
+                <span class="w-2 h-2 rounded-full bg-cyberCrimson"></span>
+                <span class="w-2 h-2 rounded-full bg-cyberGold"></span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              </div>
+              <span id="lblMockAddress" class="text-[10px] font-mono text-slate-400 truncate flex-1 text-center">https://nazrululang-hub.github.io/nazdrop/</span>
+            </div>
+            <iframe id="iframePreview" title="Live Preview Web" sandbox="allow-scripts allow-forms allow-modals allow-popups" class="w-full h-[390px] sm:h-[450px] border-0 bg-white block"></iframe>
+          </div>
+        </div>
+
+        <!-- Log Error JS (Hanya muncul bila ada error/warning) -->
+        <div id="boxPreviewErrorLog" class="hidden rounded-xl border border-rose-500/45 bg-rose-950/60 p-2.5 font-mono text-[11px] text-rose-200 max-h-24 overflow-y-auto"></div>
+      </div>
+
+      <!-- Kartu One-Tap Export Actions -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display font-bold text-sm sm:text-base flex items-center gap-1.5">
+            <span class="text-cyberBlue">◆</span> Export & Simpan Offline
+          </h2>
+          <button id="btnSaveDraftNow" type="button" class="min-h-[36px] px-3 rounded-xl border border-cyberGold/45 bg-cyberGold/15 text-amber-700 dark:text-cyberGold font-bold text-xs hover:bg-cyberGold/25 transition active:scale-95">
+            + Simpan Draft
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button id="btnCopyIndexHtml" type="button" class="min-h-[46px] px-4 rounded-xl border border-cyberBlue/50 bg-cyberBlue/15 hover:bg-cyberBlue/25 text-sky-700 dark:text-cyberBlue font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+            <span>📋 Copy index.html</span>
+          </button>
+          <button id="btnDownloadIndexHtml" type="button" class="min-h-[46px] px-4 rounded-xl bg-gradient-to-r from-sky-500 to-cyberBlue text-obsidian font-bold text-xs btn-glow-blue flex items-center justify-center gap-1.5 hover:brightness-110 transition active:scale-95">
+            <span>⬇️ Download index.html</span>
+          </button>
+          <button id="btnDownloadBundleZip" type="button" class="min-h-[46px] px-4 rounded-xl bg-gradient-to-r from-amber-500 to-cyberGold text-obsidian font-bold text-xs btn-glow-gold flex items-center justify-center gap-1.5 hover:brightness-110 transition active:scale-95">
+            <span>📦 Download .ZIP</span>
+          </button>
+        </div>
+
+        <!-- Drawer Collapsible Saved Drafts -->
+        <details id="drawerSavedDrafts" class="rounded-xl border border-slate-200 dark:border-slateBorder bg-white/55 dark:bg-obsidian/70 p-3">
+          <summary class="text-xs font-bold cursor-pointer select-none flex items-center justify-between">
+            <span>🗂️ Riwayat Draft Tersimpan (<span id="lblDraftCount">0</span>)</span>
+            <span class="text-[11px] font-mono text-slate-500 dark:text-cyberSilver">Ketuk untuk buka</span>
+          </summary>
+          <div id="listSavedDrafts" class="mt-3 space-y-2 max-h-48 overflow-y-auto"></div>
+        </details>
+      </div>
+
+      <!-- Navigasi Bawah -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" data-goto="editor" class="goto-btn min-h-[46px] px-4 rounded-2xl border border-slate-300 dark:border-slateBorder bg-white/80 dark:bg-slateSurface font-bold text-xs transition active:scale-95">
+          ← Editor & Fix
+        </button>
+        <button type="button" data-goto="deploy" class="goto-btn min-h-[46px] px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyberBlue text-obsidian font-bold text-xs btn-glow-blue transition active:scale-95">
+          Lanjut Auto-Deploy →
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: AUTO-DEPLOY GITHUB API                             -->
+    <!-- ========================================================= -->
+    <section id="panel-deploy" class="tab-panel hidden flex-col gap-4">
+
+      <!-- Step 1: Koneksi Token GitHub -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display font-bold text-sm sm:text-base flex items-center gap-1.5">
+            <span class="text-emerald-400">◆</span> 1. Koneksi GitHub Token
+          </h2>
+          <span id="badgeTokenState" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-slate-200 dark:bg-obsidian border border-slate-300 dark:border-slateBorder text-slate-600 dark:text-cyberSilver">
+            Belum Terhubung
+          </span>
+        </div>
+
+        <p class="text-[11px] text-slate-600 dark:text-cyberSilver leading-relaxed">
+          Token <code>ghp_...</code> disimpan <strong>hanya di <code>localStorage</code> perangkat ini</strong> (aman dari blokir GitHub Secret Scanning). Pastikan centang izin <code>repo</code> aktif.
+        </p>
+
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input type="password" id="inpGhToken" placeholder="Tempel token ghp_xxxxxxxxxxxx..." autocomplete="off" class="w-full min-h-[44px] pl-3 pr-16 rounded-xl border border-slate-300 dark:border-slateBorder bg-white/90 dark:bg-obsidian/95 font-mono text-xs focus:outline-none focus:border-cyberBlue" />
+            <button id="btnToggleTokenEye" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[30px] px-2 rounded-lg text-[11px] font-mono font-bold text-sky-600 dark:text-cyberBlue hover:bg-cyberBlue/10">
+              Lihat
+            </button>
+          </div>
+          <button id="btnConnectToken" type="button" class="min-h-[44px] px-4 rounded-xl bg-cyberBlue text-obsidian font-bold text-xs btn-glow-blue hover:brightness-110 transition active:scale-95 shrink-0">
+            Hubungkan
+          </button>
+        </div>
+
+        <!-- Bar Profil Akun Terhubung -->
+        <div id="barConnectedAccount" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img id="imgAccountAvatar" src="https://placehold.co/40x40/10141F/38BDF8?text=GH" alt="Avatar" class="w-9 h-9 rounded-full border border-emerald-400 shrink-0 object-cover" />
+            <div class="min-w-0">
+              <p id="txtAccountLogin" class="text-xs font-bold text-emerald-700 dark:text-emerald-300 truncate">@nazrululang-hub</p>
+              <p class="text-[10px] font-mono text-slate-500 dark:text-slate-300">Tersimpan lokal di browser</p>
+            </div>
+          </div>
+          <button id="btnClearToken" type="button" class="min-h-[36px] px-3 rounded-xl border border-rose-400/50 bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-bold hover:bg-rose-500/25 transition shrink-0">
+            Hapus Token
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Pilih / Buat Repository & Deploy -->
+      <div class="glass-card rounded-2xl p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display font-bold text-sm sm:text-base flex items-center gap-1.5">
+            <span class="text-cyberGold">◆</span> 2. Target Repository & Publikasi
+          </h2>
+          <button id="btnToggleNewRepoMode" type="button" class="min-h-[34px] px-2.5 rounded-xl border border-cyberGold/45 bg-cyberGold/15 text-amber-700 dark:text-cyberGold font-bold text-[11px] transition">
+            + Buat Repo Baru
+          </button>
+        </div>
+
+        <!-- Mode Pilih Repo yang Ada -->
+        <div id="wrapSelectExistingRepo" class="flex gap-2">
+          <select id="selExistingRepos" class="flex-1 min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slateBorder bg-white/85 dark:bg-obsidian/90 font-mono text-xs focus:outline-none focus:border-cyberBlue">
+            <option value="nazdrop">nazdrop (Default)</option>
+          </select>
+          <button id="btnRefreshRepos" type="button" class="min-h-[42px] min-w-[42px] rounded-xl border border-slate-300 dark:border-slateBorder bg-white/80 dark:bg-obsidian/80 font-bold text-sm hover:border-cyberBlue transition" title="Muat Ulang Daftar Repo">
+            ↻
+          </button>
+        </div>
+
+        <!-- Mode Buat Repo Baru -->
+        <div id="wrapCreateNewRepo" class="hidden flex gap-2">
+          <input type="text" id="inpNewRepoName" placeholder="nama-repo-baru" class="flex-1 min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slateBorder bg-white/85 dark:bg-obsidian/90 font-mono text-xs focus:outline-none focus:border-cyberGold" />
+          <button id="btnSubmitCreateRepo" type="button" class="min-h-[42px] px-3.5 rounded-xl bg-cyberGold text-obsidian font-bold text-xs hover:brightness-110 transition shrink-0">
+            Buat Repo
+          </button>
+        </div>
+
+        <!-- Opsi File Tambahan -->
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <label class="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
+            <input type="checkbox" id="chkOptNoJekyll" checked class="w-4 h-4 accent-cyberGold rounded" />
+            <span class="font-mono font-semibold">.nojekyll</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
+            <input type="checkbox" id="chkOpt404" checked class="w-4 h-4 accent-cyberBlue rounded" />
+            <span class="font-mono font-semibold">404.html</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
+            <input type="checkbox" id="chkOptReadme" checked class="w-4 h-4 accent-emerald-500 rounded" />
+            <span class="font-mono font-semibold">README.md</span>
+          </label>
+        </div>
+
+        <!-- Tombol Utama Deploy & Live -->
+        <button id="btnDeployAndLive" type="button" class="min-h-[50px] w-full rounded-2xl bg-gradient-to-r from-cyberCrimson via-amber-500 to-cyberGold text-obsidian font-display font-bold text-sm sm:text-base shadow-lg shadow-amber-500/25 hover:brightness-110 transition active:scale-95">
+          🚀 Deploy & Live ke GitHub Pages
+        </button>
+
+        <!-- Output Live URL & Log Ringkas -->
+        <div class="rounded-xl border border-slate-300 dark:border-slateBorder bg-slate-950 p-3 font-mono text-[11px] text-slate-300 space-y-1 max-h-36 overflow-y-auto" id="boxDeployLog">
+          <div class="text-slate-400">Siap menjalankan Auto-Deploy ke GitHub Pages...</div>
+        </div>
+
+        <div id="cardLiveResult" class="hidden rounded-2xl border border-emerald-500/50 bg-emerald-500/15 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <span class="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-300 block">✅ LIVE URL GITHUB PAGES:</span>
+            <p id="txtFinalLiveUrl" class="font-mono text-xs font-bold truncate mt-0.5">https://nazrululang-hub.github.io/nazdrop/</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btnCopyFinalUrl" type="button" class="min-h-[38px] px-3 rounded-xl border border-emerald-500/50 text-xs font-bold hover:bg-emerald-500/20 transition">
+              Salin
+            </button>
+            <a id="lnkOpenFinalSite" href="https://nazrululang-hub.github.io/nazdrop/" target="_blank" rel="noopener noreferrer" class="min-h-[38px] px-3.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs flex items-center justify-center hover:brightness-110 transition">
+              Buka Web ↗
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigasi Bawah -->
+      <button type="button" data-goto="preview" class="goto-btn min-h-[46px] w-full sm:w-auto px-6 rounded-2xl border border-slate-300 dark:border-slateBorder bg-white/80 dark:bg-slateSurface font-bold text-xs transition active:scale-95 self-start">
+        ← Kembali ke Preview & Export
+      </button>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- HIDDEN DEVELOPER UNLOCK PANEL (KODE: NAZDROP26)           -->
+    <!-- ========================================================= -->
+    <section id="panelHiddenDev" class="hidden glass-card rounded-2xl border-2 border-cyberGold/60 p-4 flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-mono font-bold text-amber-600 dark:text-cyberGold">🔓 NAZDROP26 DEVELOPER TOOLS</span>
+        <button id="btnHideDevPanel" type="button" class="text-xs font-bold text-slate-500 dark:text-cyberSilver hover:underline">Tutup</button>
+      </div>
+
+      <div id="gridDevStats" class="grid grid-cols-3 gap-2 text-xs font-mono"></div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnPresetNazdrop" type="button" class="min-h-[38px] px-3 rounded-xl bg-cyberCrimson/20 border border-cyberCrimson/50 text-rose-700 dark:text-rose-200 font-bold text-xs">
+          🔥 Preset NazDrop Hub
+        </button>
+        <button id="btnPresetStarter" type="button" class="min-h-[38px] px-3 rounded-xl bg-cyberBlue/15 border border-cyberBlue/45 text-sky-700 dark:text-cyberBlue font-bold text-xs">
+          ⚡ Preset Starter App
+        </button>
+        <button id="btnResetLocalData" type="button" class="min-h-[38px] px-3 rounded-xl border border-slate-300 dark:border-slateBorder text-xs font-semibold">
+          Reset Cache Lokal
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODAL INPUT KODE DEV (MUNCUL SAAT KETUK BADGE STUDIO 3X)  -->
+  <!-- ========================================================= -->
+  <div id="modalDevAuth" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-2xl border border-slate-300 dark:border-slateBorder bg-white dark:bg-slateSurface p-4 flex flex-col gap-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-mono font-bold text-cyberGold">STUDIO DEV ACCESS</span>
+        <button id="btnCloseDevAuth" type="button" class="text-xs font-bold px-2 py-1">✕</button>
+      </div>
+      <input type="password" id="inpDevUnlockCode" placeholder="Masukkan kode akses..." autocomplete="off" class="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slateBorder bg-slate-50 dark:bg-obsidian font-mono text-xs focus:outline-none focus:border-cyberGold" />
+      <button id="btnSubmitDevCode" type="button" class="min-h-[42px] w-full rounded-xl bg-cyberGold text-obsidian font-bold text-xs">
+        Buka Panel Developer
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FOOTER KREDIT PEMBUAT                                     -->
+  <!-- ========================================================= -->
+  <footer class="border-t border-slate-200/80 dark:border-slateBorder/80 py-4 px-4 text-center mt-auto">
+    <p id="footerCreatorTrigger" class="text-xs text-slate-500 dark:text-cyberSilver select-none cursor-pointer inline-block py-1 px-3 rounded-xl hover:text-slate-900 dark:hover:text-white transition">
+      Dibuat oleh <span class="font-bold text-amber-600 dark:text-cyberGold">Muhammad Nazrul Azhar</span>
+    </p>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT LOGIC                                          -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_THEME = 'nazdrop_theme_v3';
+      const STORAGE_DRAFTS = 'nazdrop_drafts_v3';
+      const STORAGE_TOKEN = 'nazdrop_gh_token_v3';
+
+      const STATE = {
+        theme: localStorage.getItem(STORAGE_THEME) || 'dark',
+        tab: 'editor',
+        mode: 'single',
+        autoFixed: false,
+        hasFixableIssues: false,
+        ghUser: null,
+        createRepoMode: false,
+        secretTaps: 0
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      const PRESETS = {
+        nazdrop: `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NazDrop — Web Hub & Quick Deploy</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 15%, rgba(56,189,248,0.18), transparent 45%),
+                  radial-gradient(circle at 80% 85%, rgba(245,158,11,0.16), transparent 45%), #07090E;
+      color: #F8FAFC; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 400px; background: rgba(16, 20, 31, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 24px; padding: 26px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.6); text-align: center;
+    }
+    .pill {
+      display: inline-block; font-size: 11px; font-weight: 700; color: #F59E0B;
+      background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4);
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 12px;
+    }
+    h1 { font-size: 1.55rem; margin-bottom: 8px; }
+    p { color: #94A3B8; font-size: 0.9rem; line-height: 1.5; margin-bottom: 18px; }
+    .url { background: #07090E; border: 1px solid #1E2638; border-radius: 12px; padding: 11px; font-family: monospace; font-size: 0.78rem; color: #38BDF8; margin-bottom: 16px; word-break: break-all; }
+    button { width: 100%; padding: 13px; border: none; border-radius: 14px; background: linear-gradient(90deg, #38BDF8, #F59E0B); color: #07090E; font-weight: 800; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="pill">NAZRULULANG-HUB • NAZDROP</span>
+    <h1>NazDrop Live Hub 🚀</h1>
+    <p>Web statis ringan siap online di GitHub Pages langsung dari smartphone atau desktop.</p>
+    <div class="url">https://nazrululang-hub.github.io/nazdrop/</div>
+    <button type="button" onclick="document.getElementById('status').textContent='✓ Berjalan lancar di GitHub Pages!'">Uji Tombol Web</button>
+    <p id="status" style="margin-top:12px;margin-bottom:0;color:#34D399;font-size:0.82rem;"></p>
+  </div>
+</body>
+</html>`,
+        starter: `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Starter Web App</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0B1120; color: #F8FAFC; font-family: system-ui, sans-serif; padding: 20px; }
+    .box { max-width: 380px; width: 100%; background: #1E293B; border: 1px solid #334155; border-radius: 22px; padding: 24px; text-align: center; }
+    h1 { font-size: 1.4rem; margin: 0 0 8px; }
+    p { color: #94A3B8; font-size: 0.9rem; margin: 0 0 18px; }
+    button { padding: 12px 20px; border: none; border-radius: 12px; background: #38BDF8; color: #090D16; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Halo Dunia ⚡</h1>
+    <p>Template starter siap di-upload ke GitHub Pages.</p>
+    <button type="button" onclick="this.textContent='Terkoneksi! ✓'">Klik Saya</button>
+  </div>
+</body>
+</html>`
+      };
+
+      // --- TOAST & HELPERS ---
+      function showToast(msg, type = 'info') {
+        const box = $('toastContainer');
+        const el = document.createElement('div');
+        const map = {
+          success: 'border-emerald-500/70 bg-slate-900/95 text-emerald-300',
+          warning: 'border-cyberGold/70 bg-slate-900/95 text-amber-200',
+          error: 'border-cyberCrimson/70 bg-slate-900/95 text-rose-300',
+          info: 'border-cyberBlue/70 bg-slate-900/95 text-sky-200'
+        };
+        el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-md text-xs font-semibold transition-all duration-300 ${map[type] || map.info}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 250);
+        }, 2600);
+      }
+
+      function slugifyRepo(val) {
+        return (val || 'nazdrop').toLowerCase().trim().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'nazdrop';
+      }
+
+      function copyTextReliable(text, msg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        if (ok) {
+          showToast(msg, 'success');
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(msg, 'success')).catch(() => showToast('Gagal menyalin otomatis.', 'error'));
+        }
+      }
+
+      function downloadFileBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      // --- TEMA ---
+      function applyTheme(mode) {
+        STATE.theme = mode;
+        localStorage.setItem(STORAGE_THEME, mode);
+        if (mode === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.body.classList.replace('studio-light', 'studio-dark');
+          $('iconSun').classList.remove('hidden');
+          $('iconMoon').classList.add('hidden');
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.body.classList.replace('studio-dark', 'studio-light');
+          $('iconSun').classList.add('hidden');
+          $('iconMoon').classList.remove('hidden');
+        }
+      }
+
+      // --- NAVIGASI 3 TAB ---
+      function switchTab(tab) {
+        STATE.tab = tab;
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          const match = p.id === `panel-${tab}`;
+          p.classList.toggle('hidden', !match);
+          p.classList.toggle('flex', match);
+        });
+        document.querySelectorAll('.nav-tab-btn').forEach(b => {
+          const active = b.dataset.tab === tab;
+          b.classList.toggle('tab-active', active);
+          b.classList.toggle('bg-white/50', !active);
+          b.classList.toggle('dark:bg-slateSurface/50', !active);
+        });
+
+        if (tab === 'preview') {
+          renderLivePreview();
+          renderSavedDrafts();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // --- KOMPILASI & AUTO-FIX ---
+      function getRawCode() {
+        if (STATE.mode === 'single') return $('txtSingleHtml').value || '';
+        const h = $('txtBundleHtml').value || '';
+        const c = $('txtBundleCss').value || '';
+        const j = $('txtBundleJs').value || '';
+        if (!h.trim() && !c.trim() && !j.trim()) return '';
+        let doc = /<html[\s>]/i.test(h)
+          ? h
+          : `<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>Bundled Web</title>\n</head>\n<body>\n${h}\n</body>\n</html>`;
+        if (c.trim()) doc = /<\/head>/i.test(doc) ? doc.replace(/<\/head>/i, `<style>\n${c}\n</style>\n</head>`) : `<style>\n${c}\n</style>\n${doc}`;
+        if (j.trim()) doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, `<script>\n${j}\n<\/script>\n</body>`) : `${doc}\n<script>\n${j}\n<\/script>`;
+        return doc;
+      }
+
+      function compileHtml() {
+        let code = getRawCode().replace(/\uFEFF/g, '');
+        if (!code.trim()) code = PRESETS.starter;
+
+        // Auto-wrap struktur dasar
+        if (!/<!doctype\s+html>/i.test(code) || !/<html[\s>]/i.test(code)) {
+          code = `<!DOCTYPE html>\n<html lang="id">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>${$('inpPageTitle').value || 'Web Project'}</title>\n</head>\n<body>\n${code}\n</body>\n</html>`;
+        }
+        if (!/<meta[^>]+name=["']viewport["']/i.test(code) && /<head[\s>]/i.test(code)) {
+          code = code.replace(/<head([^>]*)>/i, `<head$1>\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">`);
+        }
+
+        // Deteksi masalah path root "/" atau link http://
+        const rootPaths = code.match(/\b(src|href)=["']\/(?!\/)([^"']+)["']/gi) || [];
+        const httpLinks = code.match(/\b(src|href)=["']http:\/\/([^"']+)["']/gi) || [];
+        const issueCount = rootPaths.length + httpLinks.length;
+
+        if (issueCount > 0 && STATE.autoFixed) {
+          code = code
+            .replace(/\b(src|href)=["']\/(?!\/)([^"']+)["']/gi, '$1="./$2"')
+            .replace(/\b(src|href)=["']http:\/\/([^"']+)["']/gi, '$1="https://$2"');
+          STATE.hasFixableIssues = false;
+        } else {
+          STATE.hasFixableIssues = issueCount > 0;
+        }
+
+        // Sinkronisasi Judul & Favicon
+        const titleMatch = code.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (titleMatch && titleMatch[1] && !$('inpPageTitle').dataset.edited) {
+          $('inpPageTitle').value = titleMatch[1].trim();
+        }
+        const finalTitle = ($('inpPageTitle').value || 'NazDrop Web App').trim();
+        if (/<title[^>]*>[\s\S]*?<\/title>/i.test(code)) {
+          code = code.replace(/<title[^>]*>[\s\S]*?<\/title>/i, `<title>${finalTitle}</title>`);
+        } else if (/<\/head>/i.test(code)) {
+          code = code.replace(/<\/head>/i, `  <title>${finalTitle}</title>\n</head>`);
+        }
+
+        const fav = ($('inpFavicon').value || '🚀').trim();
+        if (!/rel=["']icon["']/i.test(code) && /<\/head>/i.test(code)) {
+          const svg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${fav}</text></svg>`);
+          code = code.replace(/<\/head>/i, `  <link rel="icon" href="data:image/svg+xml,${svg}">\n</head>`);
+        }
+
+        return { code, issueCount: STATE.autoFixed ? 0 : issueCount };
+      }
+
+      function refreshEditorState() {
+        const { code, issueCount } = compileHtml();
+        const raw = $('txtSingleHtml').value || '';
+        const lines = raw ? raw.split('\n').length : 0;
+        const kb = (new Blob([code]).size / 1024).toFixed(1);
+        $('lblCodeStats').textContent = `${lines} baris • ${kb} KB`;
+
+        const user = (STATE.ghUser && STATE.ghUser.login) ? STATE.ghUser.login : 'nazrululang-hub';
+        const repo = slugifyRepo($('inpRepoName').value);
+        const liveUrl = `https://${user}.github.io/${repo}/`;
+        $('lblHeaderSubtitle').textContent = `${user}.github.io/${repo}/`;
+        $('lblMockAddress').textContent = liveUrl;
+        $('txtFinalLiveUrl').textContent = liveUrl;
+        $('lnkOpenFinalSite').href = liveUrl;
+
+        // Update Badge & Bar Audit
+        const badge = $('badgeReadiness');
+        const bar = $('barAuditSummary');
+        const btnFix = $('btnAutoFixNow');
+
+        if (issueCount > 0) {
+          badge.textContent = `${issueCount} Perlu Fix`;
+          badge.className = 'px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold border border-cyberCrimson/45 bg-rose-500/15 text-rose-600 dark:text-rose-300';
+          bar.className = 'rounded-xl border border-cyberCrimson/45 bg-rose-500/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          $('txtAuditHeadline').textContent = `⚠️ Ditemukan ${issueCount} path "/" atau link "http://"`;
+          $('txtAuditHeadline').className = 'text-xs font-bold text-rose-600 dark:text-rose-300';
+          $('txtAuditDetail').textContent = 'Rawan error 404 di GitHub Pages. Klik tombol Auto-Fix untuk memperbaiki.';
+          btnFix.classList.remove('hidden');
+        } else {
+          badge.textContent = '100% Siap';
+          badge.className = 'px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300';
+          bar.className = 'rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          $('txtAuditHeadline').textContent = STATE.autoFixed
+            ? '⚡ Auto-Fix berhasil diterapkan! Siap GitHub Pages'
+            : '✅ Kode kompatibel untuk GitHub Pages';
+          $('txtAuditHeadline').className = 'text-xs font-bold text-emerald-700 dark:text-emerald-300';
+          $('txtAuditDetail').textContent = 'Viewport mobile, struktur HTML, & path relatif aman.';
+          btnFix.classList.add('hidden');
+        }
+
+        // Update Dev Stats jika terbuka
+        $('gridDevStats').innerHTML = `
+          <div class="p-2.5 rounded-xl bg-white/70 dark:bg-obsidian/85 border border-slate-200 dark:border-slateBorder"><span class="text-[10px] text-slate-500 block">UKURAN</span><strong class="text-cyberBlue">${kb} KB</strong></div>
+          <div class="p-2.5 rounded-xl bg-white/70 dark:bg-obsidian/85 border border-slate-200 dark:border-slateBorder"><span class="text-[10px] text-slate-500 block">BARIS</span><strong class="text-cyberGold">${code.split('\n').length}</strong></div>
+          <div class="p-2.5 rounded-xl bg-white/70 dark:bg-obsidian/85 border border-slate-200 dark:border-slateBorder"><span class="text-[10px] text-slate-500 block">MODE</span><strong class="uppercase">${STATE.mode}</strong></div>
+        `;
+      }
+
+      // --- LIVE PREVIEW & ERROR RADAR ---
+      function renderLivePreview() {
+        const { code } = compileHtml();
+        const errBox = $('boxPreviewErrorLog');
+        const errBadge = $('badgePreviewRadar');
+        errBox.classList.add('hidden');
+        errBox.innerHTML = '';
+        errBadge.textContent = '✓ 0 Error JS';
+        errBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300';
+
+        const monitorScript = `<script>
+          (function(){
+            function send(msg){ try{ window.parent.postMessage({ type:'NAZ_ERR', msg:String(msg) }, '*'); }catch(e){} }
+            window.onerror = function(m, s, l){ send(m + ' (baris ' + l + ')'); };
+            const oe = console.error;
+            console.error = function(){ send(Array.from(arguments).join(' ')); oe.apply(console, arguments); };
+          })();
+        <\/script>`;
+
+        $('iframePreview').srcdoc = /<head[^>]*>/i.test(code)
+          ? code.replace(/<head([^>]*)>/i, `<head$1>${monitorScript}`)
+          : `${monitorScript}${code}`;
+      }
+
+      window.addEventListener('message', (e) => {
+        if (!e.data || e.data.type !== 'NAZ_ERR') return;
+        const errBox = $('boxPreviewErrorLog');
+        const errBadge = $('badgePreviewRadar');
+        errBox.classList.remove('hidden');
+        const row = document.createElement('div');
+        row.textContent = `✖ ${e.data.msg}`;
+        errBox.appendChild(row);
+        errBadge.textContent = '⚠ Error JS Terdeteksi';
+        errBadge.className = 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-rose-500/15 border border-rose-500/45 text-rose-500';
+      });
+
+      // --- SAVED DRAFTS ---
+      function getDrafts() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_DRAFTS) || '[]'); } catch (e) { return []; }
+      }
+      function saveDraft(silent = false) {
+        const raw = getRawCode();
+        if (!raw.trim()) return;
+        const title = ($('inpPageTitle').value || $('inpRepoName').value || 'Proyek Web').trim();
+        const repo = slugifyRepo($('inpRepoName').value);
+        const list = getDrafts().filter(d => d.title !== title);
+        list.unshift({
+          id: Date.now(),
+          title,
+          repo,
+          mode: STATE.mode,
+          single: $('txtSingleHtml').value,
+          bHtml: $('txtBundleHtml').value,
+          bCss: $('txtBundleCss').value,
+          bJs: $('txtBundleJs').value,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        });
+        try { localStorage.setItem(STORAGE_DRAFTS, JSON.stringify(list.slice(0, 5))); } catch (e) {}
+        renderSavedDrafts();
+        if (!silent) showToast(`Draft "${title}" disimpan!`, 'success');
+      }
+
+      function renderSavedDrafts() {
+        const list = getDrafts();
+        $('lblDraftCount').textContent = list.length;
+        const container = $('listSavedDrafts');
+        if (list.length === 0) {
+          container.innerHTML = `<p class="text-[11px] text-slate-500 dark:text-cyberSilver py-2 text-center">Belum ada draft tersimpan.</p>`;
+          return;
+        }
+        container.innerHTML = list.map(d => `
+          <div class="rounded-xl border border-slate-200 dark:border-slateBorder bg-white/80 dark:bg-slateSurface p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-bold truncate">${d.title}</p>
+              <p class="text-[10px] font-mono text-slate-500 dark:text-cyberSilver truncate">${d.repo} • ${d.time}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-id="${d.id}" class="btn-load-draft min-h-[34px] px-2.5 rounded-lg bg-cyberBlue text-obsidian font-bold text-xs">Muat</button>
+              <button type="button" data-id="${d.id}" class="btn-del-draft min-h-[34px] px-2 rounded-lg border border-rose-400/45 text-rose-500 text-xs font-bold">✕</button>
+            </div>
+          </div>
+        `).join('');
+
+        container.querySelectorAll('.btn-load-draft').forEach(b => {
+          b.addEventListener('click', () => {
+            const item = getDrafts().find(x => String(x.id) === b.dataset.id);
+            if (!item) return;
+            setEditorMode(item.mode || 'single');
+            $('txtSingleHtml').value = item.single || '';
+            $('txtBundleHtml').value = item.bHtml || '';
+            $('txtBundleCss').value = item.bCss || '';
+            $('txtBundleJs').value = item.bJs || '';
+            $('inpPageTitle').value = item.title;
+            $('inpRepoName').value = item.repo;
+            refreshEditorState();
+            renderLivePreview();
+            showToast(`Draft "${item.title}" dimuat!`, 'success');
+          });
+        });
+
+        container.querySelectorAll('.btn-del-draft').forEach(b => {
+          b.addEventListener('click', () => {
+            const filtered = getDrafts().filter(x => String(x.id) !== b.dataset.id);
+            localStorage.setItem(STORAGE_DRAFTS, JSON.stringify(filtered));
+            renderSavedDrafts();
+          });
+        });
+      }
+
+      // --- MODE EDITOR ---
+      function setEditorMode(mode) {
+        STATE.mode = mode;
+        if (mode === 'single') {
+          $('btnModeSingle').className = 'min-h-[36px] px-3 rounded-lg text-xs font-bold bg-cyberBlue text-obsidian transition';
+          $('btnModeBundle').className = 'min-h-[36px] px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-cyberSilver transition';
+          $('wrapSingleEditor').classList.remove('hidden');
+          $('wrapBundleEditor').classList.add('hidden');
+          $('wrapBundleEditor').classList.remove('flex');
+        } else {
+          $('btnModeBundle').className = 'min-h-[36px] px-3 rounded-lg text-xs font-bold bg-cyberGold text-obsidian transition';
+          $('btnModeSingle').className = 'min-h-[36px] px-3 rounded-lg text-xs font-bold text-slate-600 dark:text-cyberSilver transition';
+          $('wrapSingleEditor').classList.add('hidden');
+          $('wrapBundleEditor').classList.remove('hidden');
+          $('wrapBundleEditor').classList.add('flex');
+        }
+        refreshEditorState();
+      }
+
+      // =========================================================
+      // GITHUB API AUTO-DEPLOY (TOKEN ghp_...)
+      // =========================================================
+      function logDeploy(msg, cls = 'text-slate-300') {
+        const box = $('boxDeployLog');
+        const row = document.createElement('div');
+        row.className = cls;
+        row.textContent = `[${new Date().toLocaleTimeString('id-ID')}] ${msg}`;
+        box.appendChild(row);
+        box.scrollTop = box.scrollHeight;
+      }
+
+      async function ghFetch(path, token, opts = {}) {
+        const res = await fetch(`https://api.github.com${path}`, {
+          method: opts.method || 'GET',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${token}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(opts.body ? { 'Content-Type': 'application/json' } : {})
+          },
+          body: opts.body ? JSON.stringify(opts.body) : undefined
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      async function connectGithubToken(silent = false) {
+        const token = ($('inpGhToken').value || '').trim();
+        if (!token) {
+          if (!silent) showToast('Masukkan token GitHub (ghp_...) terlebih dahulu.', 'warning');
+          return false;
+        }
+
+        $('badgeTokenState').textContent = 'Menghubungkan...';
+        const userRes = await ghFetch('/user', token);
+
+        if (!userRes.ok || !userRes.data || !userRes.data.login) {
+          STATE.ghUser = null;
+          $('badgeTokenState').textContent = 'Token Gagal';
+          $('barConnectedAccount').classList.add('hidden');
+          $('dotGhOnline').classList.add('hidden');
+          if (!silent) showToast(`Gagal terhubung ke GitHub (HTTP ${userRes.status}).`, 'error');
+          return false;
+        }
+
+        STATE.ghUser = userRes.data;
+        localStorage.setItem(STORAGE_TOKEN, token);
+        $('badgeTokenState').textContent = `@${userRes.data.login}`;
+        $('badgeTokenState').className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/45 text-emerald-600 dark:text-emerald-300';
+        $('imgAccountAvatar').src = userRes.data.avatar_url || 'https://placehold.co/40x40/10141F/38BDF8?text=GH';
+        $('txtAccountLogin').textContent = `${userRes.data.name || userRes.data.login} (@${userRes.data.login})`;
+        $('barConnectedAccount').classList.remove('hidden');
+        $('dotGhOnline').classList.remove('hidden');
+
+        refreshEditorState();
+
+        // Muat daftar repository
+        const reposRes = await ghFetch('/user/repos?per_page=100&sort=updated', token);
+        if (reposRes.ok && Array.isArray(reposRes.data)) {
+          const cur = slugifyRepo($('inpRepoName').value);
+          $('selExistingRepos').innerHTML = reposRes.data.map(r =>
+            `<option value="${r.name}" ${r.name === cur ? 'selected' : ''}>${r.name} ${r.private ? '(Private)' : ''}</option>`
+          ).join('') || `<option value="${cur}">${cur}</option>`;
+        }
+
+        if (!silent) showToast(`Terhubung ke @${userRes.data.login}!`, 'success');
+        return true;
+      }
+
+      async function upsertFileToRepo(owner, repo, filePath, contentText, token) {
+        let sha = null;
+        const check = await ghFetch(`/repos/${owner}/${repo}/contents/${filePath}`, token);
+        if (check.ok && check.data && check.data.sha) sha = check.data.sha;
+
+        const payload = {
+          message: `Deploy ${filePath} via HTML to Web Studio`,
+          content: utf8ToBase64(contentText)
+        };
+        if (sha) payload.sha = sha;
+
+        const put = await ghFetch(`/repos/${owner}/${repo}/contents/${filePath}`, token, {
+          method: 'PUT',
+          body: payload
+        });
+        if (!put.ok) throw new Error((put.data && put.data.message) || `Gagal upload ${filePath}`);
+      }
+
+      async function runDeployAndLive() {
+        const token = ($('inpGhToken').value || '').trim();
+        if (!token) {
+          showToast('Hubungkan token GitHub dulu!', 'warning');
+          $('inpGhToken').focus();
+          return;
+        }
+        if (!STATE.ghUser) {
+          const ok = await connectGithubToken(true);
+          if (!ok) {
+            showToast('Token GitHub tidak valid.', 'error');
+            return;
+          }
+        }
+
+        const owner = STATE.ghUser.login;
+        const repo = STATE.createRepoMode
+          ? slugifyRepo($('inpNewRepoName').value)
+          : slugifyRepo($('selExistingRepos').value || $('inpRepoName').value);
+        const title = ($('inpPageTitle').value || repo).trim();
+        const { code } = compileHtml();
+        const liveUrl = `https://${owner}.github.io/${repo}/`;
+
+        $('btnDeployAndLive').disabled = true;
+        $('cardLiveResult').classList.add('hidden');
+        $('boxDeployLog').innerHTML = '';
+
+        try {
+          logDeploy(`1/3 Memeriksa repository ${owner}/${repo}...`, 'text-cyberBlue');
+          const repoCheck = await ghFetch(`/repos/${owner}/${repo}`, token);
+          if (!repoCheck.ok && repoCheck.status === 404) {
+            logDeploy(`Membuat repository baru "${repo}"...`, 'text-amber-300');
+            const mk = await ghFetch('/user/repos', token, {
+              method: 'POST',
+              body: { name: repo, private: false, auto_init: true }
+            });
+            if (!mk.ok) throw new Error((mk.data && mk.data.message) || 'Gagal membuat repo baru.');
+            await new Promise(r => setTimeout(r, 1400));
+          }
+
+          logDeploy(`2/3 Mengunggah file ke GitHub...`, 'text-cyberBlue');
+          await upsertFileToRepo(owner, repo, 'index.html', code, token);
+          logDeploy(`   ✓ index.html terunggah`, 'text-emerald-400');
+
+          if ($('chkOptNoJekyll').checked) {
+            await upsertFileToRepo(owner, repo, '.nojekyll', '', token);
+            logDeploy(`   ✓ .nojekyll terunggah`, 'text-emerald-400');
+          }
+          if ($('chkOpt404').checked) {
+            const html404 = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>404 | ${title}</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#07090E;color:#F8FAFC;font-family:system-ui,sans-serif;text-align:center;padding:20px"><div><h1 style="color:#F59E0B;font-size:3rem;margin:0">404</h1><p style="color:#94A3B8">Halaman tidak ditemukan.</p><a href="./" style="display:inline-block;margin-top:10px;padding:10px 18px;border-radius:10px;background:#38BDF8;color:#07090E;font-weight:700;text-decoration:none">Kembali</a></div></body></html>`;
+            await upsertFileToRepo(owner, repo, '404.html', html404, token);
+            logDeploy(`   ✓ 404.html terunggah`, 'text-emerald-400');
+          }
+          if ($('chkOptReadme').checked) {
+            const readme = `# ${title}\n\nDipublikasikan melalui **HTML to Web Studio**.\n\n🌐 Live Demo: [${liveUrl}](${liveUrl})\n`;
+            await upsertFileToRepo(owner, repo, 'README.md', readme, token);
+            logDeploy(`   ✓ README.md terunggah`, 'text-emerald-400');
+          }
+
+          logDeploy(`3/3 Mengaktifkan GitHub Pages...`, 'text-cyberBlue');
+          const pagesInfo = await ghFetch(`/repos/${owner}/${repo}/pages`, token);
+          let finalUrl = liveUrl;
+          if (pagesInfo.ok && pagesInfo.data && pagesInfo.data.html_url) {
+            finalUrl = pagesInfo.data.html_url;
+          } else {
+            const enable = await ghFetch(`/repos/${owner}/${repo}/pages`, token, {
+              method: 'POST',
+              body: { source: { branch: 'main', path: '/' } }
+            });
+            if (enable.ok && enable.data && enable.data.html_url) finalUrl = enable.data.html_url;
+          }
+
+          logDeploy(`✅ Selesai! Website siap di: ${finalUrl}`, 'text-emerald-400 font-bold');
+          $('txtFinalLiveUrl').textContent = finalUrl;
+          $('lnkOpenFinalSite').href = finalUrl;
+          $('cardLiveResult').classList.remove('hidden');
+          $('cardLiveResult').classList.add('flex');
+          saveDraft(true);
+          showToast('Deploy ke GitHub Pages berhasil!', 'success');
+        } catch (err) {
+          logDeploy(`✖ ERROR: ${err.message}`, 'text-rose-400 font-bold');
+          showToast(err.message, 'error');
+        } finally {
+          $('btnDeployAndLive').disabled = false;
+        }
+      }
+
+      // --- EVENT BINDINGS ---
+      $('btnToggleTheme').addEventListener('click', () => applyTheme(STATE.theme === 'dark' ? 'light' : 'dark'));
+
+      document.querySelectorAll('.nav-tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.querySelectorAll('.goto-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.goto)));
+
+      $('btnModeSingle').addEventListener('click', () => setEditorMode('single'));
+      $('btnModeBundle').addEventListener('click', () => setEditorMode('bundle'));
+
+      document.querySelectorAll('.sub-tab').forEach(t => {
+        t.addEventListener('click', () => {
+          document.querySelectorAll('.sub-tab').forEach(x => x.className = 'sub-tab min-h-[36px] rounded-lg text-xs font-mono font-bold text-slate-600 dark:text-cyberSilver');
+          t.className = 'sub-tab min-h-[36px] rounded-lg text-xs font-mono font-bold bg-white dark:bg-slateSurface text-sky-600 dark:text-cyberBlue border border-cyberBlue/45';
+          $('txtBundleHtml').classList.toggle('hidden', t.dataset.sub !== 'html');
+          $('txtBundleCss').classList.toggle('hidden', t.dataset.sub !== 'css');
+          $('txtBundleJs').classList.toggle('hidden', t.dataset.sub !== 'js');
+        });
+      });
+
+      $('inpUploadHtml').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          setEditorMode('single');
+          STATE.autoFixed = false;
+          $('txtSingleHtml').value = ev.target.result;
+          $('inpRepoName').value = slugifyRepo(f.name.replace(/\.[^/.]+$/, ''));
+          refreshEditorState();
+          showToast(`File "${f.name}" dimuat!`, 'success');
+        };
+        r.readAsText(f);
+        e.target.value = '';
+      });
+
+      $('btnPasteHtml').addEventListener('click', async () => {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+              setEditorMode('single');
+              STATE.autoFixed = false;
+              $('txtSingleHtml').value = text;
+              refreshEditorState();
+              showToast('Kode berhasil ditempel!', 'success');
+              return;
+            }
+          } catch (e) {}
+        }
+        $('txtSingleHtml').focus();
+        showToast('Tekan tahan di kotak kode lalu pilih Tempel / Paste.', 'info');
+      });
+
+      let clearTimer = null;
+      $('btnClearHtml').addEventListener('click', () => {
+        const btn = $('btnClearHtml');
+        if (btn.dataset.confirm !== '1') {
+          btn.dataset.confirm = '1';
+          btn.textContent = 'Yakin?';
+          clearTimeout(clearTimer);
+          clearTimer = setTimeout(() => { btn.dataset.confirm = '0'; btn.textContent = 'Bersihkan'; }, 2800);
+          return;
+        }
+        clearTimeout(clearTimer);
+        btn.dataset.confirm = '0';
+        btn.textContent = 'Bersihkan';
+        $('txtSingleHtml').value = '';
+        $('txtBundleHtml').value = '';
+        $('txtBundleCss').value = '';
+        $('txtBundleJs').value = '';
+        STATE.autoFixed = false;
+        refreshEditorState();
+        showToast('Editor dibersihkan.', 'info');
+      });
+
+      $('btnAutoFixNow').addEventListener('click', () => {
+        STATE.autoFixed = true;
+        refreshEditorState();
+        showToast('Semua masalah GitHub Pages diperbaiki!', 'success');
+      });
+
+      ['txtSingleHtml', 'txtBundleHtml', 'txtBundleCss', 'txtBundleJs', 'inpRepoName', 'inpFavicon'].forEach(id => {
+        $(id).addEventListener('input', refreshEditorState);
+      });
+
+      $('inpPageTitle').addEventListener('input', () => {
+        $('inpPageTitle').dataset.edited = 'true';
+        refreshEditorState();
+      });
+
+      document.querySelectorAll('.emo-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          $('inpFavicon').value = b.dataset.emo;
+          refreshEditorState();
+        });
+      });
+
+      // Preview & Export Events
+      $('btnViewMobile').addEventListener('click', () => {
+        $('previewFrameWrapper').classList.add('max-w-[360px]');
+        $('previewFrameWrapper').classList.remove('max-w-full');
+        $('btnViewMobile').className = 'min-h-[34px] px-2.5 rounded-lg text-xs font-bold bg-cyberBlue text-obsidian transition';
+        $('btnViewDesktop').className = 'min-h-[34px] px-2.5 rounded-lg text-xs font-bold text-slate-600 dark:text-cyberSilver transition';
+      });
+
+      $('btnViewDesktop').addEventListener('click', () => {
+        $('previewFrameWrapper').classList.remove('max-w-[360px]');
+        $('previewFrameWrapper').classList.add('max-w-full');
+        $('btnViewDesktop').className = 'min-h-[34px] px-2.5 rounded-lg text-xs font-bold bg-cyberBlue text-obsidian transition';
+        $('btnViewMobile').className = 'min-h-[34px] px-2.5 rounded-lg text-xs font-bold text-slate-600 dark:text-cyberSilver transition';
+      });
+
+      $('btnReloadPreview').addEventListener('click', renderLivePreview);
+      $('btnSaveDraftNow').addEventListener('click', () => saveDraft(false));
+
+      $('btnCopyIndexHtml').addEventListener('click', () => {
+        saveDraft(true);
+        copyTextReliable(compileHtml().code, 'Kode index.html disalin!');
+      });
+
+      $('btnDownloadIndexHtml').addEventListener('click', () => {
+        saveDraft(true);
+        downloadFileBlob(new Blob([compileHtml().code], { type: 'text/html;charset=utf-8' }), 'index.html');
+        showToast('File index.html diunduh!', 'success');
+      });
+
+      $('btnDownloadBundleZip').addEventListener('click', async () => {
+        saveDraft(true);
+        const { code } = compileHtml();
+        const repo = slugifyRepo($('inpRepoName').value);
+        const title = ($('inpPageTitle').value || repo).trim();
+        if (typeof JSZip === 'undefined') {
+          downloadFileBlob(new Blob([code], { type: 'text/html;charset=utf-8' }), 'index.html');
+          return;
+        }
+        const zip = new JSZip();
+        zip.file('index.html', code);
+        zip.file('.nojekyll', '');
+        zip.file('README.md', `# ${title}\n\nDikemas dengan HTML to Web Studio.\n`);
+        const blob = await zip.generateAsync({ type: 'blob' });
+        downloadFileBlob(blob, `${repo}-gh-pages.zip`);
+        showToast(`Paket "${repo}-gh-pages.zip" diunduh!`, 'success');
+      });
+
+      // Deploy Events
+      $('btnToggleTokenEye').addEventListener('click', () => {
+        const inp = $('inpGhToken');
+        const hidden = inp.type === 'password';
+        inp.type = hidden ? 'text' : 'password';
+        $('btnToggleTokenEye').textContent = hidden ? 'Sembunyi' : 'Lihat';
+      });
+
+      $('btnConnectToken').addEventListener('click', () => connectGithubToken(false));
+
+      $('btnClearToken').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_TOKEN);
+        STATE.ghUser = null;
+        $('inpGhToken').value = '';
+        $('barConnectedAccount').classList.add('hidden');
+        $('dotGhOnline').classList.add('hidden');
+        $('badgeTokenState').textContent = 'Belum Terhubung';
+        $('badgeTokenState').className = 'px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-slate-200 dark:bg-obsidian border border-slate-300 dark:border-slateBorder text-slate-600 dark:text-cyberSilver';
+        showToast('Token dihapus dari perangkat ini.', 'info');
+      });
+
+      $('btnToggleNewRepoMode').addEventListener('click', () => {
+        STATE.createRepoMode = !STATE.createRepoMode;
+        $('wrapSelectExistingRepo').classList.toggle('hidden', STATE.createRepoMode);
+        $('wrapCreateNewRepo').classList.toggle('hidden', !STATE.createRepoMode);
+        $('btnToggleNewRepoMode').textContent = STATE.createRepoMode ? 'Pilih Repo Ada' : '+ Buat Repo Baru';
+      });
+
+      $('btnRefreshRepos').addEventListener('click', () => connectGithubToken(false));
+
+      $('btnSubmitCreateRepo').addEventListener('click', async () => {
+        const token = ($('inpGhToken').value || '').trim();
+        const name = slugifyRepo($('inpNewRepoName').value);
+        if (!token) return showToast('Hubungkan token GitHub dulu.', 'warning');
+        if (!name) return showToast('Isi nama repository baru.', 'warning');
+        const res = await ghFetch('/user/repos', token, {
+          method: 'POST',
+          body: { name, private: false, auto_init: true }
+        });
+        if (res.ok || res.status === 422) {
+          $('inpRepoName').value = name;
+          STATE.createRepoMode = false;
+          $('wrapSelectExistingRepo').classList.remove('hidden');
+          $('wrapCreateNewRepo').classList.add('hidden');
+          $('btnToggleNewRepoMode').textContent = '+ Buat Repo Baru';
+          await connectGithubToken(true);
+          showToast(`Repo "${name}" siap digunakan!`, 'success');
+        } else {
+          showToast('Gagal membuat repo baru.', 'error');
+        }
+      });
+
+      $('selExistingRepos').addEventListener('change', (e) => {
+        $('inpRepoName').value = e.target.value;
+        refreshEditorState();
+      });
+
+      $('btnDeployAndLive').addEventListener('click', runDeployAndLive);
+      $('btnCopyFinalUrl').addEventListener('click', () => copyTextReliable($('txtFinalLiveUrl').textContent, 'Live URL disalin!'));
+
+      // Hidden Developer Unlock (NAZDROP26)
+      function triggerDevAuthModal() {
+        STATE.secretTaps++;
+        if (STATE.secretTaps >= 3) {
+          STATE.secretTaps = 0;
+          $('modalDevAuth').classList.remove('hidden');
+          $('inpDevUnlockCode').focus();
+        }
+      }
+      $('btnHeaderStudioBadge').addEventListener('click', triggerDevAuthModal);
+      $('footerCreatorTrigger').addEventListener('click', triggerDevAuthModal);
+      $('btnCloseDevAuth').addEventListener('click', () => $('modalDevAuth').classList.add('hidden'));
+
+      $('btnSubmitDevCode').addEventListener('click', () => {
+        const code = ($('inpDevUnlockCode').value || '').trim().toUpperCase();
+        if (code === 'NAZDROP26') {
+          $('inpDevUnlockCode').value = '';
+          $('modalDevAuth').classList.add('hidden');
+          $('panelHiddenDev').classList.remove('hidden');
+          $('panelHiddenDev').classList.add('flex');
+          refreshEditorState();
+          showToast('NAZDROP26 Developer Tools Aktif!', 'success');
+        } else {
+          showToast('Kode akses tidak valid.', 'warning');
+        }
+      });
+
+      $('btnHideDevPanel').addEventListener('click', () => {
+        $('panelHiddenDev').classList.add('hidden');
+        $('panelHiddenDev').classList.remove('flex');
+      });
+
+      $('btnPresetNazdrop').addEventListener('click', () => {
+        setEditorMode('single');
+        $('inpPageTitle').dataset.edited = '';
+        $('inpRepoName').value = 'nazdrop';
+        $('txtSingleHtml').value = PRESETS.nazdrop;
+        refreshEditorState();
+        showToast('Preset NazDrop Hub dimuat!', 'success');
+      });
+
+      $('btnPresetStarter').addEventListener('click', () => {
+        setEditorMode('single');
+        $('inpPageTitle').dataset.edited = '';
+        $('txtSingleHtml').value = PRESETS.starter;
+        refreshEditorState();
+        showToast('Preset Starter App dimuat!', 'success');
+      });
+
+      $('btnResetLocalData').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_DRAFTS);
+        localStorage.removeItem(STORAGE_TOKEN);
+        renderSavedDrafts();
+        showToast('Cache lokal dibersihkan.', 'info');
+      });
+
+      // --- INIT ---
+      window.addEventListener('DOMContentLoaded', () => {
+        applyTheme(STATE.theme);
+        $('txtSingleHtml').value = PRESETS.nazdrop;
+        renderSavedDrafts();
+        const savedToken = localStorage.getItem(STORAGE_TOKEN);
+        if (savedToken) {
+          $('inpGhToken').value = savedToken;
+          connectGithubToken(true);
+        }
+        refreshEditorState();
+      });
+    })();
+  </script>
+</body>
+</html>
